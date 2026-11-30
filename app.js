@@ -78,7 +78,7 @@ function listen() {
 }
 
 /* ---------- state ---------- */
-const STATUSES = [["draft", "Draft"], ["sent", "Applied"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"], ["withdrawn", "Withdrawn"]];
+const STATUSES = [["draft", "Draft"], ["sent", "Applied"], ["noreply", "No reply"], ["interview", "Interview"], ["offer", "Offer"], ["rejected", "Rejected"], ["withdrawn", "Withdrawn"]];
 const STATUS_LABEL = Object.fromEntries(STATUSES);
 const ACCENTS = [["#1a8cff", "Blue (template)"], ["#1f8a8a", "Teal"], ["#b0452a", "Brick"], ["#3a3f47", "Graphite"]];
 const S = {
@@ -198,6 +198,24 @@ function renderFirst() {
   $("#first").innerHTML = `<div class="panel"><h2>No CV yet</h2>
     <p class="hint">Import your base CV (the <span class="mono">cv-base.json</span> file you keep outside the repository). It becomes your first template; each application starts as a copy of it.</p>
     <div class="row"><button class="btn pri" data-act="seed">Import base CV</button><button class="btn" data-act="blank">Start from a blank CV</button></div></div>`;
+}
+/* Import one application (CV + details) as a new version, e.g. an application sent before the app existed */
+async function importApplication(file) {
+  let j;
+  try { j = JSON.parse(await file.text()); } catch (_) { toast("This file is not readable JSON."); return; }
+  const cv = j && (j.cv || (j.format === "doc-studio-seed" ? j.cv : null));
+  if (!cv || !cv.name) { toast("This file does not contain a CV in the expected format."); return; }
+  const label = String(j.label || [j.company, j.role].filter(Boolean).join(" – ") || "Imported application");
+  const applied = /^\d{4}-\d{2}-\d{2}$/.test(j.appliedAt || "") ? j.appliedAt : "";
+  if (versions().some(v => v.label === label && (v.appliedAt || "") === applied)) { toast(`"${label}" is already in your applications.`); return; }
+  const id = mkid(), now = Date.now(), created = applied ? Date.parse(applied + "T12:00:00") : now;
+  const status = STATUS_LABEL[j.status] ? j.status : (applied ? "sent" : "draft");
+  const d = { label, company: String(j.company || ""), role: String(j.role || ""), isTemplate: false, status, appliedAt: applied,
+    offerUrl: String(j.offerUrl || ""), notes: String(j.notes || ""), fileName: j.fileName ? String(j.fileName) : undefined,
+    createdAt: created, updatedAt: now, cv: fix(cv), jobAd: String(j.jobAd || ""), keywords: null, kwSource: null, suggestions: [], uncovered: [] };
+  if (!d.fileName) delete d.fileName;
+  try { await put("versions", id, d); S.filter = "all"; render(); toast(`"${label}" imported as ${STATUS_LABEL[status]}`); }
+  catch (e) { toast(e.message || "Import failed."); }
 }
 async function importSeed(file) {
   let seed;
@@ -779,6 +797,7 @@ function renderApps() {
     </div>`;
   };
   $("#pane-apps").innerHTML = `
+    <div class="row"><button class="btn" data-act="appimport">Import application</button><span class="hint">A JSON file with a CV and its application details</span></div>
     <div class="filters">${[["all", "All", apps.length], ...STATUSES.map(([k, l]) => [k, l, count(k)])].map(([k, l, n]) => `<button class="fchip ${S.filter === k ? "on" : ""}" data-filter="${k}">${l}<span>${n}</span></button>`).join("")}</div>
     <div class="apps">${shown.map(card).join("") || `<div class="empty">${apps.length ? "No application with this status." : "No applications yet. Open a template and create a new application from the Edit tab."}</div>`}</div>
     <h3>Templates (${tpl.length})</h3><div class="apps">${tpl.map(card).join("") || `<div class="empty">No templates. Tick "Use as a template" on a version to offer it as a starting point.</div>`}</div>`;
@@ -940,6 +959,7 @@ $("#main").addEventListener("click", async e => {
   if (act === "signup") return signUp();
   if (act === "logout") { await SB.auth.signOut(); Store.clear(); render(); return; }
   if (act === "seed") { $("#seedIn").click(); return; }
+  if (act === "appimport") { $("#appIn").click(); return; }
   if (act === "blank") { const id = mkid(), now = Date.now(); try { await put("versions", id, { label: "Blank CV", company: "", role: "", isTemplate: true, status: "draft", createdAt: now, updatedAt: now, cv: clone(BLANK), jobAd: "", offerUrl: "", keywords: null, suggestions: [], uncovered: [], notes: "" }); S.curId = id; render(); } catch (err) { toast(err.message || "Couldn't create it."); } return; }
   if (act === "photo") { $("#photoIn").click(); return; }
   if (act === "pf") { nudgePhoto(b.dataset.v); return; }
@@ -1006,6 +1026,7 @@ $("#main").addEventListener("click", async e => {
   }
 });
 $("#seedIn").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importSeed(f); });
+$("#appIn").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) importApplication(f); });
 $("#photoIn").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) setPhoto(f); });
 addEventListener("resize", () => { if (S.tab === "pdf" && S.pdfDoc) { clearTimeout(pdfT); pdfT = setTimeout(() => drawPages(S.pdfDoc, pdfRun), 200); } });
 addEventListener("beforeunload", e => { if (saveT && $("#save").textContent === "Edited…") { flush(S.curId); e.preventDefault(); } });
