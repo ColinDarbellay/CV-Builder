@@ -92,13 +92,13 @@ const cur = () => S.curId ? Store.get("versions", S.curId) : null;
 const photo = () => (Store.get("profile", "photo") || {}).data || null;
 const BLANK = {
   name: "", title: "", contacts: [""], summary: "", experience: [], education: [], certifications: [], skills: [], languages: [], patents: [], interests: "",
-  headings: { summary: "Summary", experience: "Experience", education: "Education", certifications: "Certifications and Training", skills: "Skills", languages: "Languages", patents: "Patents", interests: "Interests" },
-  show: { photo: true, certifications: true, patents: true, interests: true }, accent: "#1a8cff", page1Roles: 3
+  headings: { summary: "Summary", experience: "Experience", education: "Education", projects: "Academic Projects", certifications: "Certifications and Training", skills: "Skills", languages: "Languages", patents: "Patents", interests: "Interests" },
+  show: { photo: true, projects: true, certifications: true, patents: true, interests: true }, accent: "#1a8cff", page1Roles: 3
 };
 function fix(cv) {
   const o = { ...clone(BLANK), ...(cv || {}) };
   o.headings = { ...BLANK.headings, ...(cv && cv.headings || {}) }; o.show = { ...BLANK.show, ...(cv && cv.show || {}) };
-  for (const k of ["experience", "education", "certifications", "skills", "languages", "patents", "contacts"]) if (!Array.isArray(o[k])) o[k] = [];
+  for (const k of ["experience", "education", "projects", "certifications", "skills", "languages", "patents", "contacts"]) if (!Array.isArray(o[k])) o[k] = [];
   o.experience.forEach(e => { if (!Array.isArray(e.bullets)) e.bullets = []; });
   o.education.forEach(e => { if (!Array.isArray(e.bullets)) e.bullets = []; });
   return o;
@@ -284,6 +284,7 @@ function renderEdit() {
     sec("summary", "Summary", `${words(cv.summary)} words`, ta("summary", "Professional summary", 7) + `<p class="hint">Aim for 50 to 90 words, with the ad's 4 or 5 main keywords.</p>`),
     sec("experience", "Experience", `${nExp}/${cv.experience.length} included`, exp + add("experience", "Add role")),
     sec("education", "Education", cv.education.length, edu + add("education", "Add degree")),
+    sec("projects", "Academic projects", cv.show.projects ? cv.projects.length : "hidden", cb("show.projects", "Show section") + bul("projects", "Projects · Enter starts a new one")),
     sec("certifications", "Certifications", cv.show.certifications ? cv.certifications.length : "hidden", cb("show.certifications", "Show section") + cer + add("certifications", "Add certification")),
     sec("skills", "Skills", cv.skills.length, skl + add("skills", "Add group")),
     sec("languages", "Languages", cv.languages.length, lng + add("languages", "Add language")),
@@ -366,6 +367,7 @@ const FIELD_NAME = (cv, path) => {
   if (m[0] === "experience") { const e = cv.experience[+m[1]]; return `${e ? (e.company || e.title) : "Role"} · bullet ${+m[3] + 1}`; }
   if (m[0] === "education") { const e = cv.education[+m[1]]; return `${e ? e.degree : "Education"} · bullet ${+m[3] + 1}`; }
   if (m[0] === "skills") { const s = cv.skills[+m[1]]; return `Skills · ${s ? s.name : ""}`; }
+  if (m[0] === "projects") return `Academic projects · item ${+m[1] + 1}`;
   return path;
 };
 function wordDiff(a, b) {
@@ -427,6 +429,7 @@ function buildPrompt(v) {
   F.push(["title", cv.title], ["summary", cv.summary]);
   cv.experience.forEach((e, i) => { if (!e.hidden) e.bullets.forEach((b, j) => b.trim() && F.push([`experience.${i}.bullets.${j}`, b])); });
   cv.education.forEach((e, i) => e.bullets.forEach((b, j) => b.trim() && F.push([`education.${i}.bullets.${j}`, b])));
+  if (cv.show.projects !== false) cv.projects.forEach((b, j) => String(b).trim() && F.push([`projects.${j}`, b]));
   cv.skills.forEach((s, i) => F.push([`skills.${i}.text`, `${s.text}`]));
   const ctx = [
     ...cv.experience.filter(e => !e.hidden).map(e => `- ${e.title} | ${e.company} | ${e.location} | ${e.dates}`),
@@ -495,6 +498,7 @@ function textFields(cv) {
   add("title", cv.title, "short"); add("summary", cv.summary, "prose");
   cv.experience.forEach((e, i) => { if (e.hidden) return; add(`experience.${i}.title`, e.title, "short"); e.bullets.forEach((b, j) => add(`experience.${i}.bullets.${j}`, b, "bullet")); });
   cv.education.forEach((e, i) => { add(`education.${i}.degree`, e.degree, "short"); e.bullets.forEach((b, j) => add(`education.${i}.bullets.${j}`, b, "bullet")); });
+  if (cv.show.projects !== false) cv.projects.forEach((b, j) => add(`projects.${j}`, b, "bullet"));
   if (cv.show.certifications !== false) cv.certifications.forEach((c, i) => add(`certifications.${i}.title`, c.title, "short"));
   cv.skills.forEach((s, i) => { add(`skills.${i}.name`, s.name, "short"); add(`skills.${i}.text`, s.text, "prose"); });
   cv.languages.forEach((l, i) => add(`languages.${i}.level`, l.level, "short"));
@@ -508,6 +512,7 @@ function fieldName(cv, path) {
   if (m[0] === "experience") { const e = cv.experience[n]; const who = e ? (e.company || e.title || "Role") : "Role"; return m[2] === "bullets" ? who + b : `${who} · ${m[2] === "title" ? "role title" : m[2]}`; }
   if (m[0] === "education") { const e = cv.education[n]; const who = e ? (e.degree || "Education") : "Education"; return m[2] === "bullets" ? who + b : `${who} · ${m[2]}`; }
   if (m[0] === "certifications") return `Certification ${n + 1}`;
+  if (m[0] === "projects") return `Academic projects · item ${n + 1}`;
   if (m[0] === "skills") { const s = cv.skills[n]; return m[2] === "name" ? `Skills · group ${n + 1} name` : `Skills · ${s ? s.name : ""}`; }
   if (m[0] === "languages") { const l = cv.languages[n]; return `Languages · ${l ? l.name : ""}`; }
   if (m[0] === "patents") { const p = cv.patents[n]; return `Patent ${p && p.num ? p.num : n + 1}${m[2] === "detail" ? " · status" : ""}`; }

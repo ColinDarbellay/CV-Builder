@@ -90,10 +90,10 @@
     const text = (f, s, x, top, w, size, c) => { s = clean(s); if (s) push(f, { t: "text", s, x, y: top + size * PT * ASC, w, size, c }); };
     const boxH = size => size * PT * BOX;
 
-    function heading(f, label) {
+    function heading(f, label, need) {
       const atTop = f.y <= G.TOP + 0.01;
       if (!atTop) { f.y += f.key === "main" ? 5.2 : 9.9; if (f.key === "side") f.y -= q(2); if (stretch(f)) { f.y += X.s; fill.nS++; } }
-      if (f.y + 6.4 + 9.5 > G.BOT && !(f.key === "side" && M.measure)) breakPage(f, false);
+      if (f.y + 6.4 + (need || 9.5) > G.BOT && !(f.key === "side" && M.measure)) breakPage(f, false);
       drawHeading(f, label);
       f.sec = label;
     }
@@ -192,6 +192,12 @@
       });
     }
 
+    const projs = (cv.projects || []).filter(x => clean(x));
+    if (show.projects !== false && projs.length) {
+      heading(fm, H.projects || "Academic Projects");
+      bullets(fm, projs);
+    }
+
     const certs = (cv.certifications || []).filter(c => clean(c.title));
     if (show.certifications !== false && certs.length) {
       heading(fm, H.certifications || "Certifications and Training");
@@ -213,7 +219,7 @@
     const D = M.D;
     if (show.photo !== false && opt.photo) { push(fs, { t: "img", src: opt.photo, x: (G.SBX + G.W) / 2 - D / 2, y: G.TOP, w: D, h: D }); fs.y = G.TOP + D + 13.2 - q(2); fs.sec = "photo"; }
 
-    const sideHead = label => { if (fs.sec === "photo") { fs.sec = null; drawHeading(fs, label); fs.sec = label; } else heading(fs, label); };
+    const sideHead = (label, need) => { if (fs.sec === "photo") { fs.sec = null; drawHeading(fs, label); fs.sec = label; } else heading(fs, label, need); };
 
     const skills = (cv.skills || []).filter(s => clean(s.name) || clean(s.text));
     if (skills.length) {
@@ -257,7 +263,7 @@
     }
     sideCount = false; fill.sideEnd = fs.p === 0 ? fs.y : G.BOT + 100;
     if (show.interests !== false && clean(cv.interests)) {
-      sideHead(H.interests || "Interests");
+      sideHead(H.interests || "Interests", 4 + wrap(cv.interests, G.SR - G.SX, "L", 7.8).length * 4.6); // kept whole: moves to the next page rather than splitting
       fs.y += 0.6;
       para(fs, cv.interests, G.SX, G.SR - G.SX, "L", 7.8, C.sideInk, 4.6);
     }
@@ -338,6 +344,7 @@
     const s = cv.show || {}, out = [cv.name, cv.title, ...(cv.contacts || []), cv.summary];
     (cv.experience || []).filter(e => !e.hidden).forEach(e => out.push(e.title, e.dates, e.company, e.location, ...(e.bullets || [])));
     (cv.education || []).forEach(e => out.push(e.degree, e.dates, e.school, e.grade, ...(e.bullets || [])));
+    if (s.projects !== false) out.push(...(cv.projects || []));
     if (s.certifications !== false) (cv.certifications || []).forEach(c => out.push(c.title, c.date, c.issuer));
     (cv.skills || []).forEach(k => out.push(k.name, k.text));
     (cv.languages || []).forEach(l => out.push(l.name, l.level));
