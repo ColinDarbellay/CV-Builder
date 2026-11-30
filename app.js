@@ -21,6 +21,9 @@ function ago(ts) {
   if (d < 90) return "just now"; if (d < 3600) return `${Math.round(d / 60)} min ago`; if (d < 86400) return `${Math.round(d / 3600)} h ago`;
   if (d < 86400 * 30) return `${Math.round(d / 86400)} d ago`; return new Date(ts).toLocaleDateString("en-GB");
 }
+// Display names: "Company – Role" for applications; the label adds what the title lacks.
+const vTitle = v => [v.company, v.role].map(x => String(x || "").trim()).filter(Boolean).join(" – ") || v.label || "Untitled";
+const vName = v => { const l = String(v.label || "").trim(), t = vTitle(v); return !l || l === t ? t : (v.company && !l.toLowerCase().includes(String(v.company).toLowerCase()) ? `${l} · ${t}` : l); };
 async function copy(text, label) {
   try { await navigator.clipboard.writeText(text); toast(label || "Copied"); }
   catch (_) { toast("The browser blocked copying. Select the text by hand."); }
@@ -141,7 +144,7 @@ function render() {
 function hideApp() { $("#first").hidden = true; $("#vpick").hidden = true; $("#tabs").hidden = true; ["edit", "ats", "review", "pdf", "apps"].forEach(p => $("#pane-" + p).hidden = true); }
 function renderBar() {
   const list = versions(), tpl = list.filter(v => v.isTemplate), apps = list.filter(v => !v.isTemplate);
-  const opt = v => `<option value="${v.id}" ${v.id === S.curId ? "selected" : ""}>${esc(v.label || "Untitled")}${v.company ? " · " + esc(v.company) : ""}</option>`;
+  const opt = v => `<option value="${v.id}" ${v.id === S.curId ? "selected" : ""}>${esc(vName(v))}</option>`;
   $("#vsel").innerHTML = (tpl.length ? `<optgroup label="Templates">${tpl.map(opt).join("")}</optgroup>` : "") + (apps.length ? `<optgroup label="Applications">${apps.map(opt).join("")}</optgroup>` : "");
 }
 function renderTabs() {
@@ -277,7 +280,7 @@ function renderEdit() {
       <span style="flex:1"></span><button class="btn acc" data-act="newform">+ New application</button></div>
       ${S.newForm ? `<form class="card newv" id="newv">
         <h3>New application</h3>
-        <label>Start from<select id="nv-src">${tplFirst.map(x => `<option value="${x.id}" ${x.id === S.curId ? "selected" : ""}>${x.isTemplate ? "★ " : ""}${esc(x.label || "Untitled")}${x.company ? " · " + esc(x.company) : ""}</option>`).join("")}</select></label>
+        <label>Start from<select id="nv-src">${tplFirst.map(x => `<option value="${x.id}" ${x.id === S.curId ? "selected" : ""}>${x.isTemplate ? "★ " : ""}${esc(vName(x))}</option>`).join("")}</select></label>
         <div class="grid3"><label>Company<input type="text" id="nv-company" required></label><label>Role<input type="text" id="nv-role"></label><label>Version name<input type="text" id="nv-label" placeholder="auto: Company – Role"></label></div>
         <div class="row"><button class="btn pri" type="submit">Create and open</button><button class="btn" type="button" data-act="newcancel">Cancel</button></div></form>` : ""}
     </div>`,
@@ -794,9 +797,9 @@ function renderApps() {
     const sc = v.keywords && v.keywords.length ? E.score(fix(v.cv), v.keywords).pct : null;
     const scc = sc == null ? "na" : sc >= 75 ? "hi" : sc >= 50 ? "mid" : "lo", st = v.status || "draft", more = S.more.has(v.id);
     return `<div class="app ${v.id === S.curId ? "cur" : ""}" data-id="${v.id}">
-      <div class="t">${esc(v.company || v.label || "Untitled")}${v.isTemplate ? '<span class="star" title="Template">★</span>' : ""}</div>
+      <div class="t">${esc(vTitle(v))}${v.isTemplate ? '<span class="star" title="Template">★</span>' : ""}</div>
       <span class="sc ${scc}" title="ATS score">${sc == null ? "no ad" : sc + "%"}</span>
-      <div class="s">${esc([v.role, v.company ? v.label : ""].filter(Boolean).join(" · ") || v.label || "")} · edited ${esc(ago(v.updatedAt))}</div>
+      <div class="s">${v.label && v.label !== vTitle(v) ? esc(v.label) + " · " : ""}edited ${esc(ago(v.updatedAt))}</div>
       ${v.isTemplate ? "" : `<div class="meta">
         <select class="st st-${st}" data-f="status" aria-label="Status">${STATUSES.map(([k, l]) => `<option value="${k}" ${k === st ? "selected" : ""}>${l}</option>`).join("")}</select>
         <label class="chk" style="font-size:13px;color:var(--muted)">Applied on <input type="date" data-f="appliedAt" value="${esc(v.appliedAt || "")}"></label>
