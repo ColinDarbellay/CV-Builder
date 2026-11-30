@@ -91,14 +91,14 @@ const versions = () => Store.list("versions").sort((a, b) => (b.updatedAt || 0) 
 const cur = () => S.curId ? Store.get("versions", S.curId) : null;
 const photo = () => (Store.get("profile", "photo") || {}).data || null;
 const BLANK = {
-  name: "", title: "", contacts: [""], summary: "", experience: [], education: [], certifications: [], skills: [], languages: [], patents: [], interests: "",
-  headings: { summary: "Summary", experience: "Experience", education: "Education", projects: "Academic Projects", certifications: "Certifications and Training", skills: "Skills", languages: "Languages", patents: "Patents", interests: "Interests" },
-  show: { photo: true, projects: true, certifications: true, patents: true, interests: true }, accent: "#1a8cff", page1Roles: 3
+  name: "", title: "", contacts: [""], summary: "", experience: [], education: [], certifications: [], skills: [], strengths: [], languages: [], patents: [], interests: "",
+  headings: { summary: "Summary", experience: "Experience", education: "Education", projects: "Academic Projects", certifications: "Certifications and Training", skills: "Skills", strengths: "Strengths", languages: "Languages", patents: "Patents", interests: "Interests" },
+  show: { photo: true, projects: true, certifications: true, strengths: true, patents: true, interests: true }, accent: "#1a8cff", page1Roles: 3
 };
 function fix(cv) {
   const o = { ...clone(BLANK), ...(cv || {}) };
   o.headings = { ...BLANK.headings, ...(cv && cv.headings || {}) }; o.show = { ...BLANK.show, ...(cv && cv.show || {}) };
-  for (const k of ["experience", "education", "projects", "certifications", "skills", "languages", "patents", "contacts"]) if (!Array.isArray(o[k])) o[k] = [];
+  for (const k of ["experience", "education", "projects", "certifications", "skills", "strengths", "languages", "patents", "contacts"]) if (!Array.isArray(o[k])) o[k] = [];
   o.experience.forEach(e => { if (!Array.isArray(e.bullets)) e.bullets = []; });
   o.education.forEach(e => { if (!Array.isArray(e.bullets)) e.bullets = []; });
   return o;
@@ -247,6 +247,7 @@ function renderEdit() {
     ${cb(`experience.${i}.hidden`, "Include in this version", true)}
     <div class="grid2">${inp(`experience.${i}.title`, "Role")}${inp(`experience.${i}.dates`, "Dates", "01/2024 - Present")}</div>
     <div class="grid2">${inp(`experience.${i}.company`, "Company")}${inp(`experience.${i}.location`, "Location")}</div>
+    ${inp(`experience.${i}.group`, "Group label (optional)", "e.g. Civilian Service, shown once above consecutive roles")}
     ${bul(`experience.${i}.bullets`, "Achievements · Enter starts a new bullet")}</div>`).join("");
   const edu = cv.education.map((e, i) => `<div class="card"><div class="chead"><b>${esc(e.degree || "New degree")}</b>${ctrl("education", i)}</div>
     <div class="grid2">${inp(`education.${i}.degree`, "Degree")}${inp(`education.${i}.dates`, "Dates")}</div>
@@ -256,6 +257,8 @@ function renderEdit() {
     ${inp(`certifications.${i}.title`, "Title")}<div class="grid2">${inp(`certifications.${i}.issuer`, "Issuer")}${inp(`certifications.${i}.date`, "Year")}</div></div>`).join("");
   const skl = cv.skills.map((s, i) => `<div class="card"><div class="chead"><b>${esc(s.name || "New group")}</b>${ctrl("skills", i)}</div>
     ${inp(`skills.${i}.name`, "Group")}${ta(`skills.${i}.text`, "Skills, comma-separated", 3)}</div>`).join("");
+  const str = cv.strengths.map((s, i) => `<div class="card"><div class="chead"><b>${esc(s.name || "New strength")}</b>${ctrl("strengths", i)}</div>
+    ${inp(`strengths.${i}.name`, "Strength")}${ta(`strengths.${i}.text`, "Description", 3)}</div>`).join("");
   const lng = cv.languages.map((l, i) => `<div class="card"><div class="chead"><b>${esc(l.name || "New language")}</b>${ctrl("languages", i)}</div>
     <div class="grid3">${inp(`languages.${i}.name`, "Language")}${inp(`languages.${i}.level`, "Level")}
     <label>Dots (of 5)<select id="f-languages.${i}.dots" data-k="languages.${i}.dots" data-num="1">${[0, 1, 2, 3, 4, 5].map(n => `<option ${+l.dots === n ? "selected" : ""}>${n}</option>`).join("")}</select></label></div></div>`).join("");
@@ -287,6 +290,7 @@ function renderEdit() {
     sec("projects", "Academic projects", cv.show.projects ? cv.projects.length : "hidden", cb("show.projects", "Show section") + bul("projects", "Projects · Enter starts a new one")),
     sec("certifications", "Certifications", cv.show.certifications ? cv.certifications.length : "hidden", cb("show.certifications", "Show section") + cer + add("certifications", "Add certification")),
     sec("skills", "Skills", cv.skills.length, skl + add("skills", "Add group")),
+    sec("strengths", "Strengths", cv.show.strengths ? cv.strengths.length : "hidden", cb("show.strengths", "Show section") + str + add("strengths", "Add strength")),
     sec("languages", "Languages", cv.languages.length, lng + add("languages", "Add language")),
     sec("patents", "Patents", cv.show.patents ? cv.patents.length : "hidden", cb("show.patents", "Show section") + pat + add("patents", "Add patent")),
     sec("interests", "Interests", cv.show.interests ? "" : "hidden", cb("show.interests", "Show section") + ta("interests", "Interests", 3)),
@@ -431,6 +435,7 @@ function buildPrompt(v) {
   cv.education.forEach((e, i) => e.bullets.forEach((b, j) => b.trim() && F.push([`education.${i}.bullets.${j}`, b])));
   if (cv.show.projects !== false) cv.projects.forEach((b, j) => String(b).trim() && F.push([`projects.${j}`, b]));
   cv.skills.forEach((s, i) => F.push([`skills.${i}.text`, `${s.text}`]));
+  if (cv.show.strengths !== false) cv.strengths.forEach((s, i) => s.text && F.push([`strengths.${i}.text`, s.text]));
   const ctx = [
     ...cv.experience.filter(e => !e.hidden).map(e => `- ${e.title} | ${e.company} | ${e.location} | ${e.dates}`),
     ...cv.education.map(e => `- ${e.degree} | ${e.school} | ${e.dates} | ${e.grade}`),
@@ -501,6 +506,7 @@ function textFields(cv) {
   if (cv.show.projects !== false) cv.projects.forEach((b, j) => add(`projects.${j}`, b, "bullet"));
   if (cv.show.certifications !== false) cv.certifications.forEach((c, i) => add(`certifications.${i}.title`, c.title, "short"));
   cv.skills.forEach((s, i) => { add(`skills.${i}.name`, s.name, "short"); add(`skills.${i}.text`, s.text, "prose"); });
+  if (cv.show.strengths !== false) cv.strengths.forEach((s, i) => { add(`strengths.${i}.name`, s.name, "short"); add(`strengths.${i}.text`, s.text, "prose"); });
   cv.languages.forEach((l, i) => add(`languages.${i}.level`, l.level, "short"));
   if (cv.show.patents !== false) cv.patents.forEach((p, i) => { add(`patents.${i}.title`, p.title, "short"); add(`patents.${i}.detail`, p.detail, "short"); });
   if (cv.show.interests !== false) add("interests", cv.interests, "prose");
@@ -514,6 +520,7 @@ function fieldName(cv, path) {
   if (m[0] === "certifications") return `Certification ${n + 1}`;
   if (m[0] === "projects") return `Academic projects · item ${n + 1}`;
   if (m[0] === "skills") { const s = cv.skills[n]; return m[2] === "name" ? `Skills · group ${n + 1} name` : `Skills · ${s ? s.name : ""}`; }
+  if (m[0] === "strengths") { const s = cv.strengths[n]; return `Strengths · ${s && s.name ? s.name : n + 1}`; }
   if (m[0] === "languages") { const l = cv.languages[n]; return `Languages · ${l ? l.name : ""}`; }
   if (m[0] === "patents") { const p = cv.patents[n]; return `Patent ${p && p.num ? p.num : n + 1}${m[2] === "detail" ? " · status" : ""}`; }
   return path;
@@ -973,7 +980,7 @@ $("#main").addEventListener("click", async e => {
   if (["add", "up", "down", "rm"].includes(act) && v) {
     v.cv = fix(v.cv); const list = b.dataset.list, i = +b.dataset.i, arr = v.cv[list];
     const T = { experience: () => ({ title: "", company: "", location: "", dates: "", hidden: false, bullets: [""] }), education: () => ({ degree: "", school: "", dates: "", grade: "", bullets: [] }),
-      certifications: () => ({ title: "", issuer: "", date: "" }), skills: () => ({ name: "", text: "" }), languages: () => ({ name: "", level: "", dots: 3 }), patents: () => ({ num: "", title: "", detail: "" }) };
+      certifications: () => ({ title: "", issuer: "", date: "" }), skills: () => ({ name: "", text: "" }), strengths: () => ({ name: "", text: "" }), languages: () => ({ name: "", level: "", dots: 3 }), patents: () => ({ num: "", title: "", detail: "" }) };
     if (act === "add") { arr.push(T[list]()); S.openSecs.add(list); touch({ rerender: true }); }
     else if (act === "up" && i > 0) { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; touch({ rerender: true }); }
     else if (act === "down" && i < arr.length - 1) { [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; touch({ rerender: true }); }

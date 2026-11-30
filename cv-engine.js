@@ -173,6 +173,12 @@
       exps.forEach((e, i) => {
         if (P1 && i === P1 && fm.p === 0) { fill.endY = fm.y; fill.broke = true; breakPage(fm, true); }
         else if (i) { fm.y += 2.65; if (stretch(fm)) { fm.y += X.r; fill.nR++; } }
+        const grp = clean(e.group), prev = i ? clean(exps[i - 1].group) : "";
+        if (grp && grp !== prev) {           // optional group label, e.g. "Civilian Service" above several roles
+          room(fm, 6.4 + 17.5);
+          if (i) fm.y += 1.2;
+          text(fm, grp, G.MX, fm.y, "L", 10, C.ink); fm.y += 6.4;
+        }
         room(fm, 17.5);
         row(fm, e.title, e.dates, "L", 9.3, C.ink, 7.6, 4.1); fm.y += 4.5;
         row(fm, e.company, e.location, "L", 8.5, acc, 7.6, 3.9); fm.y += 4.4;
@@ -225,6 +231,16 @@
     if (skills.length) {
       sideHead(H.skills || "Skills");
       skills.forEach((s, i) => {
+        if (i) fs.y += 2.73 - q(1);
+        room(fs, 10);
+        if (clean(s.name)) { text(fs, s.name, G.SX, fs.y, "M", 8.75, C.white); fs.y += 5.5 - q(0.5); }
+        para(fs, s.text, G.SX, G.SR - G.SX, "L", 8.2, C.sideInk, 3.97);
+      });
+    }
+    const strengths = (cv.strengths || []).filter(s => clean(s.name) || clean(s.text));
+    if (show.strengths !== false && strengths.length) {
+      sideHead(H.strengths || "Strengths");
+      strengths.forEach((s, i) => {
         if (i) fs.y += 2.73 - q(1);
         room(fs, 10);
         if (clean(s.name)) { text(fs, s.name, G.SX, fs.y, "M", 8.75, C.white); fs.y += 5.5 - q(0.5); }
@@ -342,11 +358,12 @@
   /* ---------- text and keywords ---------- */
   function cvPlainText(cv) {
     const s = cv.show || {}, out = [cv.name, cv.title, ...(cv.contacts || []), cv.summary];
-    (cv.experience || []).filter(e => !e.hidden).forEach(e => out.push(e.title, e.dates, e.company, e.location, ...(e.bullets || [])));
+    (cv.experience || []).filter(e => !e.hidden).forEach((e, i, a) => out.push(i && a[i - 1].group === e.group ? "" : e.group, e.title, e.dates, e.company, e.location, ...(e.bullets || [])));
     (cv.education || []).forEach(e => out.push(e.degree, e.dates, e.school, e.grade, ...(e.bullets || [])));
     if (s.projects !== false) out.push(...(cv.projects || []));
     if (s.certifications !== false) (cv.certifications || []).forEach(c => out.push(c.title, c.date, c.issuer));
     (cv.skills || []).forEach(k => out.push(k.name, k.text));
+    if (s.strengths !== false) (cv.strengths || []).forEach(k => out.push(k.name, k.text));
     (cv.languages || []).forEach(l => out.push(l.name, l.level));
     if (s.patents !== false) (cv.patents || []).forEach(p => out.push(p.num, p.title, p.detail));
     if (s.interests !== false) out.push(cv.interests);
